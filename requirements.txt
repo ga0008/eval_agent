@@ -3,3 +3,4 @@ openpyxl
 PyYAML
 jsonschema
 pyan3
+pymupdf

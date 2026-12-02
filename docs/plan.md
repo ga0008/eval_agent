@@ -113,7 +113,7 @@
 | python-pptx | Python 라이브러리 | `.pptx` 파일을 열어 슬라이드·도형·글자·그림을 읽는 라이브러리 | 슬라이드 순서와 번호, 도형 글자(그룹 안까지), 표·노트 글자, 그림 꺼내기, 도형 위치 | `extract_ppt.py` | `requirements.txt` |
 | lxml | Python 라이브러리 | XML을 읽는 라이브러리. python-pptx가 내부에서 씀 | python-pptx가 공식 기능으로 주지 않는 "화살표가 붙은 도형 번호"(`stCxn`, `endCxn`)와 SmartArt 여부를 PPT 내부 XML에서 직접 읽음 | `extract_ppt.py` | python-pptx와 함께 설치됨 |
 | LibreOffice (`soffice`) | 외부 프로그램 (무료) | 오피스 프로그램. 명령줄에서 문서를 변환할 수 있음 | 도식을 글자로 못 읽는 슬라이드가 있을 때 PPT를 PDF로 변환 | `extract_ppt.py` | `brew install --cask libreoffice` |
-| pdftoppm 또는 sips | 외부 프로그램 | PDF 페이지를 PNG 이미지로 바꾸는 도구. pdftoppm은 poppler에 포함, sips는 macOS 기본 | 필요한 페이지만 PNG로 저장 | `extract_ppt.py` | `brew install poppler` 또는 기본 제공. 1단계에서 둘 중 동작하는 것으로 확정 |
+| PyMuPDF (`fitz`) | Python 라이브러리 | PDF 페이지를 PNG 이미지로 바꾸는 라이브러리 | 필요한 페이지만 PNG로 저장 (pdftoppm 대체, brew 불필요) | `extract_ppt.py` | `requirements.txt` |
 | pyan3 | Python 라이브러리 | 코드를 실행하지 않고 읽어서 "어떤 함수가 어떤 함수를 쓰는지" 관계를 뽑는 정적 분석 도구 | 호출 관계 그래프. LangGraph에 `add_node("search", search_node)`처럼 함수를 넘기는 경우까지 잡음 | `index_code.py` | `requirements.txt` |
 | `ast` | Python 내장 | Python 코드를 문법 단위(함수 정의, 호출, import 등)로 쪼개 읽는 기능 | LangGraph 노드·엣지·조건 분기, `@tool`, LLM 호출, 실행 시작점, 참조 파일, 신호를 줄 번호와 함께 추출 | `index_code.py` | 없음 |
 | openpyxl | Python 라이브러리 | `.xlsx` 파일을 읽고 쓰는 라이브러리. 수식은 계산하지 못하고 수식 문자열만 읽음 | 엑셀 헤더·이름 칸 읽기, 점수 기입, "강사 수정 이력" 시트 추가. 종합 점수 수식은 `finalize.py`가 직접 계산 | `match_rows.py`, `finalize.py` | `requirements.txt` |
@@ -133,7 +133,7 @@
 
 | 파일 | 규칙 |
 | --- | --- |
-| 학생 zip | 학생당 1개. 파일명 앞 3글자가 학생 이름. 안에 `.pptx` 1개, `README.md` 1개, 나머지는 코드 파일 (`.py` 대부분, `yaml`, `pkl` 등 섞일 수 있음) |
+| 학생 zip | 학생당 1개 (`input/` 아래 하위 폴더에 있어도 재귀로 찾음). 파일명 앞 3글자 또는 파일명에 포함된 이름이 학생 이름. zip 안에 zip이 여러 겹·여러 개 있어도 모두 풀음. 안에 `.pptx` 1개, `README.md` 1개, 나머지는 코드 파일 (`.py` 대부분, `yaml`, `pkl` 등 섞일 수 있음) |
 | `N기_평가시트.xlsx` | 시트가 하나. 여러 개면 첫 번째 시트를 쓴다. 이름 순으로 학생 행이 있고, 컬럼은 No., 이름, 직급, 우수 사례, 주제, 종합 점수, 강사 평가, 중간평가, 소계, 평가항목 5개, 가산점 4개, 피드백(사용자가 맨 끝에 추가) |
 
 엑셀 헤더 구조(4기 기준): 헤더가 여러 행에 걸쳐 병합되어 있고, 헤더 아래에 배점 행(10, 10, 30, 10, 10, 2.5, 2.5, 2.5, 2.5)이 있다. 그 아래가 학생 행이다. 소계와 종합 점수 칸에는 수식이 들어 있다.
@@ -255,6 +255,7 @@ openpyxl
 PyYAML
 jsonschema
 pyan3
+pymupdf
 ```
 
 실행 환경 요구사항:
@@ -263,7 +264,7 @@ pyan3
 | --- | --- | --- |
 | Python | 3.10 이상 (`python3 --version`) | `finalize.py`의 상관계수 계산에 쓰는 `statistics.correlation`이 3.10부터 있음. 낮으면 사용자에게 python.org 또는 Homebrew로 설치하도록 안내하고 멈춘다 |
 | VS Code | 1.121 이상 | 시범 채점 확인 자료의 Mermaid 도식이 확장 프로그램 없이 기본 미리보기에서 그려짐 (VS Code 1.121 릴리스 노트, 2026-05-20). 낮으면 업데이트하거나 확장 프로그램 "Markdown Preview Mermaid Support"를 설치 |
-| PDF→PNG 도구 | `pdftoppm`(`brew install poppler`) 또는 macOS `sips` 중 하나 | 이미지 변환 슬라이드 저장. 1단계에서 둘 다 시험해 동작하는 것으로 확정 |
+| PDF→PNG 도구 | PyMuPDF(`requirements.txt`, `.venv`에 pip로 설치됨). 없으면 `pdftoppm` | 이미지 변환 슬라이드 저장. macOS `sips`는 PDF 첫 페이지만 변환해 쓰지 않음 |
 | git | 설치되어 있어야 함 (`git --version`) | 4.1 git 설정 |
 
 설치: `cd 과제 && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
@@ -930,6 +931,8 @@ feedback:
 - `zipfile`로 `작업/<폴더명>/src/`에 해제. 각 항목의 UTF-8 플래그가 꺼져 있으면 파일명을 cp437로 되돌린 뒤 cp949로 디코딩해 한글 파일명을 복원한다. 해제한 모든 경로를 NFC로 정규화한다.
 - `__MACOSX/`, `.DS_Store`, `__pycache__/`, `.git/`, `.venv/`, `venv/`, `node_modules/`는 해제하지 않는다.
 - zip 안이 최상위 폴더 하나로 감싸져 있으면 그 폴더를 루트로 본다.
+- zip 안의 zip은 같은 위치(zip 이름의 폴더)에 재귀로(최대 8겹) 풀고, 풀린 내부 zip은 지운다.
+- PPT가 2개 이상이면(프로젝트를 여러 개 제출) 프로젝트별 변형 폴더 `<폴더명>__<PPT이름>`으로 나눠 각 PPT가 있는 폴더를 `src/`로 복사하고 `group.json`을 남긴다. 각각 채점하고 `finalize.py`가 종합 점수가 가장 높은 프로젝트만 기입한다.
 - 실패 시 excluded에 `{"folder", "reason": "zip 해제 실패: ..."}`.
 
 **② 파일 분류 → `manifest.json`**
@@ -993,7 +996,7 @@ feedback:
   2. 0개 → `unmatched`, reason="시트에 이름 없음".
   3. 2개 이상 → 후보 행의 직급 문자열이 `header.json`의 raw에 들어 있는 행만 남김. 직급끼리 포함 관계면 더 긴 것을 남김. 1개 → `matched`, method=position. 아니면 `needs_topic_check`(후보 행 번호·주제 기록).
 - `match.json`: `{"status", "row", "method", "candidates", "reason", "note"}`.
-- 서로 다른 두 폴더가 같은 행에 매칭되면 둘 다 `unmatched`, reason="같은 행에 중복 매칭".
+- 서로 다른 두 폴더가 같은 행에 매칭되면(같은 학생이 zip을 여러 개 제출) 제외하지 않고 `group`(행N)으로 묶는다. 각각 채점하고 `finalize.py`가 점수가 높은 쪽만 기입한다.
 
 ### 5.2 PPT 분석, 5.3 코드 분석, 5.4 채점, 근거 검증
 
@@ -1013,6 +1016,7 @@ feedback:
 
 1. **검증 반영:** `verify.json`이 있는 학생은 `changes`의 `level_after`와 `deduction`으로 해당 항목을 덮어쓴 "최종 판정"을 만든다. 원래 판정과 검증 결과는 monitoring에 둘 다 쓴다.
 2. **점수 계산:** 세부항목 점수 = (평가항목 배점 / 세부항목 수) × level ratio. 평가항목 점수 = 세부항목 점수 합, 소수 첫째 자리 사사오입. 가산점 = bonus level의 points 그대로.
+2-1. **다중 프로젝트 선택:** `match.json`의 `group`이 같고 같은 행인 폴더가 둘 이상이면 종합 점수가 가장 높은 폴더만 남긴다(같으면 앞선 폴더). 나머지는 monitoring 1-1절에 점수와 함께 기록한다.
 3. **엑셀 준비 (D25, D26):**
    - `output/`에서 `<기수>_평가 완료_<M>.xlsx`의 가장 큰 M을 찾는다. 새 번호 = M+1 (없으면 1).
    - mode=new 또는 regrade: 원본 `input/<기수>_평가시트.xlsx`를 `shutil.copy2`로 복사해 `_새번호.xlsx`. 첫 번째 시트 뒤에 "강사 수정 이력" 시트를 루브릭 `instructor_log.columns`로 헤더만 만들어 추가.
@@ -1057,6 +1061,9 @@ feedback:
 | 홍길동_최종 | 시트에 이름 없음 |
 | 김민수_v2 | 동명이인 미해결 (후보 행 12, 15) |
 | 이영희 | 분석 실패 (code-analyst: ...) |
+
+### 1-1. 프로젝트를 여러 개 제출한 학생 (점수가 높은 프로젝트로 기입)
+| 이름 | 행 | 채점한 프로젝트와 종합 점수 | 기입한 프로젝트 |
 
 ## 2. 검증으로 수정된 학생
 | 이름 | 수정된 항목 수 | 종합 점수 (검증 전 → 후) | 수정 항목 |

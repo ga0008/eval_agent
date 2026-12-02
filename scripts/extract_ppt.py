@@ -79,11 +79,17 @@ def render(pptx, slides, out):
                        check=True, capture_output=True, timeout=300)
         pdf = next(tmp.glob("*.pdf"))
         out.mkdir(parents=True, exist_ok=True)
-        for n in slides:
-            if shutil.which("pdftoppm"):
+        try:
+            import fitz  # PyMuPDF (pip 설치, pdftoppm 불필요)
+            doc = fitz.open(pdf)
+            for n in slides:
+                if n <= len(doc):
+                    doc[n - 1].get_pixmap(dpi=110).save(str(out / f"s{n:02d}.png"))
+        except ImportError:
+            if not shutil.which("pdftoppm"):
+                return "PyMuPDF·pdftoppm 없음: 이미지 변환 생략"
+            for n in slides:
                 subprocess.run(["pdftoppm", "-png", "-r", "110", "-f", str(n), "-l", str(n), "-singlefile", str(pdf), str(out / f"s{n:02d}")], check=True, capture_output=True)
-            else:  # sips는 첫 페이지만 변환하므로 pdf 분할 불가 → 한계로 기록
-                return "pdftoppm 없음: 이미지 변환 생략"
         return None
     except Exception as e:
         return f"이미지 변환 실패: {e}"

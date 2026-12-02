@@ -66,6 +66,7 @@ def main(cohort):
         if not (d / "manifest.json").exists():
             continue
         folder = unicodedata.normalize("NFC", d.name)
+        grp = json.loads((d / 'group.json').read_text(encoding='utf-8'))['group'] if (d / 'group.json').exists() else None
         nm = None
         m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
         hdr = ""
@@ -79,7 +80,7 @@ def main(cohort):
             cand = [p for p in people if p["name"] and p["name"] in norm(folder)]
             if len(cand) > 1:
                 cand = []
-        res = {"status": None, "row": None, "method": None, "candidates": [p["row"] for p in cand], "reason": None, "note": None}
+        res = {"group": grp, "status": None, "row": None, "method": None, "candidates": [p["row"] for p in cand], "reason": None, "note": None}
         if len(cand) == 1:
             res.update(status="matched", row=cand[0]["row"], method=method)
         elif not cand:
@@ -97,10 +98,14 @@ def main(cohort):
         (d / "match.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         if res["status"] == "matched":
             used.setdefault(res["row"], []).append(d)
+    # 같은 행에 여러 폴더(한 학생이 프로젝트를 여러 개 제출): 그룹으로 묶어 각각 채점, finalize가 높은 점수 선택
     for row, ds in used.items():
         if len(ds) > 1:
             for d in ds:
-                (d / "match.json").write_text(json.dumps({"status": "unmatched", "row": None, "reason": "같은 행에 중복 매칭", "candidates": [row]}, ensure_ascii=False), encoding="utf-8")
+                m = json.loads((d / "match.json").read_text(encoding="utf-8"))
+                m["group"] = m.get("group") or f"행{row}"
+                m["note"] = (m.get("note") or "") + f" 같은 행에 폴더 {len(ds)}개: 프로젝트별로 채점 후 높은 점수 선택"
+                (d / "match.json").write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"매칭 완료: 시트 학생 {len(people)}명")
 
 
