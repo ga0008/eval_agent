@@ -473,6 +473,8 @@ pilot_students_4:
 
 ### 4.6 서브에이전트
 
+〔4기 · 구축 · 2026-12-03〕 시험 결과 서브에이전트는 CLAUDE.md의 채점 원칙을 받지 못했다(원칙 6번을 물으니 "모름"). 그래서 아래 5개 파일 모두 frontmatter 바로 아래, 본문 앞에 CLAUDE.md의 "## 채점 원칙" 7개를 그대로 넣는다(내용이 바뀌면 CLAUDE.md와 5개 파일을 함께 고친다). 아래 각 파일 예시에는 이 블록을 생략했다.
+
 #### `.claude/agents/ppt-analyst.md`
 
 ```markdown
