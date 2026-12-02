@@ -55,7 +55,7 @@ def find_col(cols, header, exact_start=False):
 
 def main(cohort):
     base = ROOT / cohort
-    work = base / "output" / "작업"
+    work = base / "output" / "플젝 폴더"
     xl = base / "input" / f"{cohort}_평가시트.xlsx"
     wb, ws, hr, cols, rows = load_sheet(xl)
     name_c = find_col(cols, "이름")[0]; pos_c = find_col(cols, "직급")[0]; top_c = find_col(cols, "주제")[0]

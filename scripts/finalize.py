@@ -128,7 +128,7 @@ def main():
     ap.add_argument("--mode", default="new", choices=["new", "normal", "regrade"])
     a = ap.parse_args()
     cohort = a.cohort
-    base = ROOT / cohort; inp = base / "input"; out = base / "output"; work = out / "작업"
+    base = ROOT / cohort; inp = base / "input"; out = base / "output"; work = out / "플젝 폴더"
     cfg = load_cfg(); rub = yaml.safe_load((ROOT / "rubrics" / f"{cohort}.yaml").read_text(encoding="utf-8"))
     students = student_data(work, rub)
     last = pick_base(out, cohort)

@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 1. 준비 (스크립트, 전원)
    - `.venv/bin/python scripts/prepare.py <기수>` 실행.
-   - <기수>/output/작업/_prepare.json 의 targets와 excluded(이유 포함)를 사용자에게 요약해 보여준다.
+   - <기수>/output/플젝 폴더/_prepare.json 의 targets와 excluded(이유 포함)를 사용자에게 요약해 보여준다.
    - match.json 의 status 가 needs_topic_check 인 학생: 후보 행들의 '주제'와 ppt/slides.md 슬라이드 1~2 제목을 비교해, 한 행이 명백히 같은 주제일 때만 status=matched, method=topic 으로 갱신한다. 아니면 status=unmatched, reason="동명이인 미해결". 판단 근거를 note 에 남긴다.
 
 2. 상태 확인
@@ -21,12 +21,14 @@ disable-model-invocation: true
    - 평가 완료 파일이 하나도 없으면(새 기수): pilot=필수, mode=new.
    - pending_regrade=true 이면: mode=regrade. `state.py <기수> archive` 로 restart_stage 이후의 학생별 결과를 _이전/<회차>/ 로 옮긴다. pilot 은 기록된 값.
    - 그 외: mode=normal, pilot=생략.
-   - pilot=선택이면 사용자에게 시범 채점을 할지 묻는다.
+   - pilot=선택이면 사용자에게 시범 채점을 할지 묻는다. 안 하기로 하면 `.venv/bin/python scripts/state.py <기수> pilot-skip`.
+   - mode=normal 인데 _state.json 에 pilot_passed 가 true 가 아니고 pilot 이 "생략"도 아니면 `.venv/bin/python scripts/state.py <기수> pilot-skip`.
+   - 시범 통과(pilot_passed=true) 전에는 서브에이전트가 시범 학생 3명 외의 제출물에 접근하지 못한다(훅 gate_pilot.py).
    - 인자에 "시범"이 있으면 pilot=필수로 보고 3단계까지만 한다.
 
 3. 시범 채점 (pilot=필수 또는 사용자가 하기로 한 경우)
    - `check_config.py <기수>` 출력에서 시범 학생을 읽는다. 비어 있으면(D42) 후보를 제안한다.
-     ① 후보 표 만들기: matched 학생마다 `작업/<폴더명>/manifest.json`의 `ppt_need_render` 길이(기준 ① 0쪽 / 1~3쪽 / 4쪽 이상), `작업/<폴더명>/code_index.json`의 `langgraph`가 비어 있는지(기준 ② 있음/없음), `match.json`의 row 행에 해당하는 평가 시트 '중간평가' 점수(기준 ③ 그 기수의 가장 높은 값/중간/가장 낮은 값)를 읽는다. `ppt/images` 폴더의 파일 수는 기준 ①이 아니므로 쓰지 않는다.
+     ① 후보 표 만들기: matched 학생마다 `플젝 폴더/<폴더명>/manifest.json`의 `ppt_need_render` 길이(기준 ① 0쪽 / 1~3쪽 / 4쪽 이상), `플젝 폴더/<폴더명>/code_index.json`의 `langgraph`가 비어 있는지(기준 ② 있음/없음), `match.json`의 row 행에 해당하는 평가 시트 '중간평가' 점수(기준 ③ 그 기수의 가장 높은 값/중간/가장 낮은 값)를 읽는다. `ppt/images` 폴더의 파일 수는 기준 ①이 아니므로 쓰지 않는다.
      ② 기준 ①은 구분마다 1명, 기준 ②는 LangGraph 있음 2명 이상과 없음 1명 이상, 기준 ③은 구분마다 1명이 되도록 후보 3명을 고른다. 폴더명, ①②③ 값, 고른 이유를 표로 보여준다. 세 기준을 동시에 채우는 조합이 없으면 어느 기준을 양보할지 사용자에게 묻는다.
      ③ 사용자가 확정하거나 바꿀 이름을 채팅으로 말하면 `check_config.py --set-pilot <기수> "이름1, 이름2, 이름3"` 로 저장한다. 순서가 시범1, 시범2, 시범3이다. 목록에 없는 이름이면 다시 묻는다. 사용자가 확정하기 전에는 저장하지 않는다.
    - 시작 단계: mode=regrade 이면 restart_stage, 아니면 ppt. 아래 단계 중 시작 단계부터 진행한다. 각 단계는 3명을 동시에 실행하고, 끝나면 `.venv/bin/python scripts/visualize.py <기수> <단계> <폴더명들>` 을 실행한 뒤 멈춰서 사용자에게 확인 자료 경로와 확인할 것을 알려 준다.
@@ -37,10 +39,13 @@ disable-model-invocation: true
      ③ score: scorer → 검증 대상이면 evidence-verifier (5단계와 같은 규칙, 3명만) → visualize score
         확인할 것: 근거 위치 5개 이상을 직접 열어 단계를 뒷받침하는지
      ④ 사용자에게 /usage 로 사용량을 확인하도록 안내하고, 동시 채점 수(기본 3)와 Haiku 유지 여부를 묻는다.
+     ⑤ 시범 통과 기록: 3명의 ①~③을 사용자가 모두 확인하고 통과라고 말한 경우에만 `.venv/bin/python scripts/state.py <기수> pilot-pass` 를 실행한다. 사용자가 말하기 전에는 실행하지 않는다. 결과 파일이 빠졌거나 형식 검사에 실패하면 기록되지 않는다.
+   - 확인 자료는 `<기수>/output/시범/<폴더명>/<ppt|code|score>/` 에 생긴다. 단계마다 각 폴더의 확인할것.md 를 안내한다.
    - 사용자가 "진행"하면 다음 단계로. 고칠 점을 말하면 고친 뒤(지시문·스크립트·루브릭) 그 단계의 결과 파일을 지우고 그 단계부터 다시 실행한다. 고친 내용은 기획 문서 기록 초안 목록에 추가한다.
    - 인자가 "시범"이면 여기서 끝내고 8단계로 간다.
 
 4. 전원 채점 (에이전트, targets 중 status=matched 인 학생, 시범 학생 제외)
+   - 먼저 `.venv/bin/python scripts/state.py <기수> show` 로 pilot_passed=true 또는 pilot="생략"인지 확인한다. 아니면 시작하지 않고 시범 통과가 필요하다고 알린다.
    - 학생마다 단계 순서: ppt-analyst(또는 ppt-analyst-visual) → code-analyst → scorer.
    - 각 단계 결과 파일이 이미 있고 `.venv/bin/python scripts/validate.py <파일>` 이 통과하면 그 단계를 건너뛴다.
    - 서브에이전트에는 작업 폴더 경로와 기수만 전달한다. 결과 내용을 메인으로 가져오지 않는다.
@@ -48,7 +53,7 @@ disable-model-invocation: true
    - 한 학생의 한 단계가 2번 실패하면 그 학생은 건너뛰고 작업 폴더에 failed.json {stage, reason} 을 남긴다.
 
 5. 검증 대상 선정 (스크립트)
-   - `.venv/bin/python scripts/finalize.py <기수> --plan --mode <mode>` 실행. 작업/_verify_targets.json 에 {folder, reasons:[boundary|zero|ambiguous]} 목록이 생긴다.
+   - `.venv/bin/python scripts/finalize.py <기수> --plan --mode <mode>` 실행. 플젝 폴더/_verify_targets.json 에 {folder, reasons:[boundary|zero|ambiguous]} 목록이 생긴다.
 
 6. 근거 검증 (에이전트, 대상 학생만)
    - verify.json 이 없거나 검증을 통과하지 못한 대상 학생마다 evidence-verifier 를 호출한다. 작업 폴더 경로, 기수, reasons 를 전달한다. 3명씩 동시에.

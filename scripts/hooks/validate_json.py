@@ -13,7 +13,7 @@ fp = (data.get("tool_input") or {}).get("file_path")
 if not fp:
     sys.exit(0)
 p = unicodedata.normalize("NFC", os.path.abspath(fp))
-if os.path.basename(p) not in SCHEMAS or "/output/작업/" not in p:
+if os.path.basename(p) not in SCHEMAS or "/output/플젝 폴더/" not in p:
     sys.exit(0)
 errs = validate_file(p)
 if errs:

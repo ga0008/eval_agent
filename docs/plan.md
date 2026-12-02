@@ -65,8 +65,8 @@
 | 순서 | 단계 | 주체 | 하는 일 (쉬운 말) | 쓰는 라이브러리·도구 | 만드는 파일 |
 | --- | --- | --- | --- | --- | --- |
 | 0 | 설정 점검 | 스크립트 `check_config.py` | `config.yaml` 값이 숫자인지, 이름이 3명인지 확인하고 틀리면 한국어로 알려 줌 | PyYAML | (없음) |
-| 1-① | zip 풀기 | 스크립트 `prepare.py` | 학생 zip을 풀거나 이미 풀린 폴더를 복사하고, zip 안의 zip도 끝까지 풀고(D39), 깨진 한글 파일명을 고치고, 불필요한 폴더(`__MACOSX` 등)와 README는 뺌 | `zipfile`, `unicodedata` (Python 내장) | `작업/<폴더명>/src/` |
-| 1-①-2 | 프로젝트 나누기 | 스크립트 `prepare.py` | 중첩 zip까지 모두 푼 뒤 PPT 수로 프로젝트를 나눔. 한 학생이 여러 프로젝트면 `__P1`, `__P2` 폴더 (D38, D39) | `zipfile`, `pathlib` (내장) | `작업/<폴더명>/` 또는 `__Pn/` |
+| 1-① | zip 풀기 | 스크립트 `prepare.py` | 학생 zip을 풀거나 이미 풀린 폴더를 복사하고, zip 안의 zip도 끝까지 풀고(D39), 깨진 한글 파일명을 고치고, 불필요한 폴더(`__MACOSX` 등)와 README는 뺌 | `zipfile`, `unicodedata` (Python 내장) | `플젝 폴더/<폴더명>/src/` |
+| 1-①-2 | 프로젝트 나누기 | 스크립트 `prepare.py` | 중첩 zip까지 모두 푼 뒤 PPT 수로 프로젝트를 나눔. 한 학생이 여러 프로젝트면 `__P1`, `__P2` 폴더 (D38, D39) | `zipfile`, `pathlib` (내장) | `플젝 폴더/<폴더명>/` 또는 `__Pn/` |
 | 1-② | 파일 분류 | 스크립트 `prepare.py` | PPT·README·`.py`·기타 파일로 나누고 분량(글자 수, 줄 수)을 기록 | `pathlib` (내장) | `manifest.json` |
 | 1-③ | PPT 정보 뽑기 | 스크립트 `extract_ppt.py` | 슬라이드별 글자, 그림, 도형 박스와 화살표 연결, 1페이지 이름·직급을 뽑음. 도식을 글자로 못 읽는 슬라이드만 이미지로 변환 | python-pptx, LibreOffice, PyMuPDF | `ppt/slides.md`, `diagrams.json`, `images/`, `rendered/`, `header.json` |
 | 1-④ | 코드 구조 뽑기 | 스크립트 `index_code.py` | 어떤 함수가 어떤 함수를 부르는지, 실행 시작점에서 어디까지 이어지는지, LangGraph 노드·엣지, 툴, LLM 호출 위치를 줄 번호와 함께 뽑음 | pyan3, `ast` (내장) | `callgraph.json`, `code_index.json` |
@@ -151,7 +151,7 @@
 | `N기_평가 완료_M.xlsx` | 5.5절 규칙으로 만든 복사본. 학생 행의 평가항목 5칸 + 가산점 4칸, 종합 점수가 `feedback_threshold` 미만이면 '피드백' 칸. 그 외 칸(우수 사례, 중간·강사 점수, 수식)은 건드리지 않음. "강사 수정 이력" 시트 포함 |
 | `N기_monitoring_M.md` | 5.7절 형식. 엑셀과 같은 번호 |
 | `시범/<폴더명>/` | 시범 채점 확인 자료 (5.6절) |
-| `작업/` | 중간 결과와 상태 (3장) |
+| `플젝 폴더/` | 중간 결과와 상태 (3장) |
 
 ### 2.4 엑셀 기입 대상 컬럼과 값
 
@@ -212,18 +212,19 @@
 │       ├── protect_input.py       # 원본 쓰기 차단
 │       ├── guard_read.py          # 학생 README 읽기 차단 (D40)
 │       ├── check_writer.py        # 서브에이전트가 자기 단계 파일만 쓰게 (D40)
+│       ├── gate_pilot.py          # 시범 통과 전 다른 학생 접근 차단
 │       └── validate_json.py       # 결과 JSON 형식 검사
 └── 4기/                              # git 제외
     ├── input/                        # 사용자가 넣음. 쓰기 금지. 학생별 zip 또는 폴더 + 평가시트 엑셀
     └── output/
         ├── 4기_평가 완료_1.xlsx
         ├── 4기_monitoring_1.md
-        ├── 시범/<폴더명>/             # 시범 채점 확인 자료
-        └── 작업/
+        ├── 시범/<폴더명>/<ppt|code|score>/  # 시범 채점 단계별 확인 자료
+        ├── _unzip/<폴더명>/          # zip 전체 해제본 (중첩 zip까지, D39). 프로젝트 나누기 전 원본
+        └── 플젝 폴더/
             ├── _prepare.json         # 전원 처리 결과 요약 (채점 대상 / 제외 목록)
             ├── _state.json           # 시범 채점 분류, 재채점 대기, 시작 단계 (D34)
             ├── _verify_targets.json  # finalize.py --plan 결과
-            ├── _unzip/<폴더명>/      # zip 전체 해제본 (중첩 zip까지, D39). 프로젝트 나누기 전 원본
             └── <폴더명>/              # zip 파일명에서 .zip을 뺀 이름 (NFC). 한 zip에 프로젝트가 여럿이면 <폴더명>__P1, __P2 … (D38)
                 ├── src/              # 이 프로젝트의 파일 (README 제외)
                 ├── manifest.json     # 파일 분류 결과
@@ -232,7 +233,8 @@
                 │   ├── images/       # 슬라이드에서 꺼낸 그림 sNN_k.<ext>
                 │   ├── diagrams.json # 슬라이드별 도형 박스와 화살표 연결
                 │   ├── rendered/     # 이미지 변환이 필요한 슬라이드만 sNN.png
-                │   └── header.json   # 1페이지 우측 상단 텍스트
+                │   ├── header.json   # 1페이지 우측 상단 텍스트
+                │   └── info.json     # 슬라이드 수, 글자 수, 이미지 변환 대상과 결과
                 ├── callgraph.json    # pyan 호출 관계
                 ├── code_index.json
                 ├── match.json        # 엑셀 행 매칭 결과
@@ -245,6 +247,14 @@
 ```
 
 `<폴더명>` 문자열은 항상 NFC로 정규화한 값을 쓴다.
+
+압축해제한 각 수강생들의 폴더들을 저장해둔 폴더의 이름은 `플젝 폴더/`를 쓴다. 
+
+지금 `N기/output/` 아래는 다음 구조를 쓰고 있고 앞으로도 이 구조를 쓴다(사용자 결정, 〔4기 · 구축 · 2026-12-03〕).
+
+- `_unzip/<폴더명>/`: 압축 전체 해제본 (프로젝트를 나누기 전 원본)
+- `플젝 폴더/<폴더명>/`: 학생별 분석 입력(`src/`, `ppt/`, 코드 인덱스)과 단계별 결과. `_prepare.json` 등 실행 상태 파일도 `플젝 폴더/` 바로 아래에 둔다
+- `시범/<폴더명>/`: 시범 채점 확인 자료
 
 ---
 
@@ -356,7 +366,7 @@ pilot_students_4:
 
 ## 폴더
 - `N기/input/` 원본. 절대 수정·삭제·이동하지 않는다 (훅으로 차단됨).
-- `N기/output/작업/<폴더명>/` 학생별 중간 결과. 에이전트는 자기 단계 파일만 쓴다.
+- `N기/output/플젝 폴더/<폴더명>/` 학생별 중간 결과. 에이전트는 자기 단계 파일만 쓴다.
 - `N기/output/` 최종 산출물. finalize.py만 쓴다.
 - `rubrics/N기.yaml` 기수별 채점 기준. 채점 기준은 항상 이 파일을 따른다.
 - `config.yaml` 사용자 설정(검증 구간, 피드백 기준, 시범 학생). 값은 이 파일에서 읽는다.
@@ -392,6 +402,11 @@ pilot_students_4:
       "Bash(.venv/bin/python scripts/state.py:*)",
       "Bash(.venv/bin/python scripts/visualize.py:*)",
       "Bash(.venv/bin/python scripts/finalize.py:*)"
+    ],
+    "ask": [
+      "Bash(.venv/bin/python scripts/state.py * pilot-pass*)",
+      "Bash(.venv/bin/python scripts/state.py * pilot-skip*)",
+      "Bash(.venv/bin/python scripts/state.py * set *)"
     ]
   },
   "hooks": {
@@ -415,6 +430,15 @@ pilot_students_4:
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.venv/bin/python \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/guard_read.py"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Grep|Glob|Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.venv/bin/python \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/gate_pilot.py"
           }
         ]
       }
@@ -467,10 +491,16 @@ pilot_students_4:
 
 `scripts/hooks/validate_json.py`
 
-- stdin의 `tool_input.file_path`가 `*/output/작업/*/` 아래의 `ppt_features.json`, `code_findings.json`, `score.json`, `verify.json` 중 하나가 아니면 exit 0.
+- stdin의 `tool_input.file_path`가 `*/output/플젝 폴더/*/` 아래의 `ppt_features.json`, `code_findings.json`, `score.json`, `verify.json` 중 하나가 아니면 exit 0.
 - 맞으면 `scripts/schemas.py`의 해당 스키마로 검증. 실패 시 stderr에 `파일명: 위반 위치와 이유`를 모두 쓰고 exit 2 (에이전트가 읽고 고쳐 다시 쓴다).
 - `score.json` 추가 검사: 루브릭의 모든 세부항목 id와 가산점 id가 정확히 한 번씩 있는지.
 - `verify.json` 추가 검사: `changes`의 `target`이 루브릭 id인지, `level_after`가 허용 값인지.
+
+`scripts/hooks/gate_pilot.py` 〔4기 · 구축 · 2026-12-03〕
+
+- 시범 학생 3명의 ①~③이 모두 통과되어야 나머지 학생의 에이전트 작업이 진행된다. 준비 스크립트(`prepare.py`)의 압축 해제와 추출은 전원에 대해 먼저 실행한다.
+- 통과 기록: 사용자가 3명을 확인하고 통과라고 하면 `state.py <기수> pilot-pass`. 시범 3명의 `ppt_features.json`, `code_findings.json`, `score.json`이 모두 있고 형식 검사를 통과해야 기록된다. 시범을 하지 않는 경우는 `pilot-skip`. `pilot-pass`, `pilot-skip`, `set`은 실행 때 사용자 승인을 받는다(권한 `ask`). `set`을 다시 실행하면 통과 기록은 지워진다.
+- 차단: 훅 `gate_pilot.py`가 통과 전에 서브에이전트 5종이 `N기/input`, `N기/output/_unzip`, `N기/output/플젝 폴더`에서 시범 3명 외의 항목을 Read·Grep·Glob·Write·Edit 하는 것과, 상위 폴더 전체 검색을 막는다. `_state.json`의 `pilot_passed`가 true이거나 `pilot`이 "생략"이면 열린다. 메인 대화와 Python 스크립트는 막지 않는다.
 
 ### 4.6 서브에이전트
 
@@ -647,7 +677,7 @@ disable-model-invocation: true
 
 1. 준비 (스크립트, 전원)
    - `.venv/bin/python scripts/prepare.py <기수>` 실행.
-   - <기수>/output/작업/_prepare.json 의 targets와 excluded(이유 포함)를 사용자에게 요약해 보여준다.
+   - <기수>/output/플젝 폴더/_prepare.json 의 targets와 excluded(이유 포함)를 사용자에게 요약해 보여준다.
    - match.json 의 status 가 needs_topic_check 인 학생: 후보 행들의 '주제'와 ppt/slides.md 슬라이드 1~2 제목을 비교해, 한 행이 명백히 같은 주제일 때만 status=matched, method=topic 으로 갱신한다. 아니면 status=unmatched, reason="동명이인 미해결". 판단 근거를 note 에 남긴다.
 
 2. 상태 확인
@@ -655,12 +685,14 @@ disable-model-invocation: true
    - 평가 완료 파일이 하나도 없으면(새 기수): pilot=필수, mode=new.
    - pending_regrade=true 이면: mode=regrade. `state.py <기수> archive` 로 restart_stage 이후의 학생별 결과를 _이전/<회차>/ 로 옮긴다. pilot 은 기록된 값.
    - 그 외: mode=normal, pilot=생략.
-   - pilot=선택이면 사용자에게 시범 채점을 할지 묻는다.
+   - pilot=선택이면 사용자에게 시범 채점을 할지 묻는다. 안 하기로 하면 `.venv/bin/python scripts/state.py <기수> pilot-skip`.
+   - mode=normal 인데 _state.json 에 pilot_passed 가 true 가 아니고 pilot 이 "생략"도 아니면 `.venv/bin/python scripts/state.py <기수> pilot-skip`.
+   - 시범 통과(pilot_passed=true) 전에는 서브에이전트가 시범 학생 3명 외의 제출물에 접근하지 못한다(훅 gate_pilot.py).
    - 인자에 "시범"이 있으면 pilot=필수로 보고 3단계까지만 한다.
 
 3. 시범 채점 (pilot=필수 또는 사용자가 하기로 한 경우)
    - `check_config.py <기수>` 출력에서 시범 학생을 읽는다. 비어 있으면(D42) 후보를 제안한다.
-     ① 후보 표 만들기: matched 학생마다 `작업/<폴더명>/manifest.json`의 `ppt_need_render` 길이(기준 ① 0쪽 / 1~3쪽 / 4쪽 이상), `작업/<폴더명>/code_index.json`의 `langgraph`가 비어 있는지(기준 ② 있음/없음), `match.json`의 row 행에 해당하는 평가 시트 '중간평가' 점수(기준 ③ 그 기수의 가장 높은 값/중간/가장 낮은 값)를 읽는다. `ppt/images` 폴더의 파일 수는 기준 ①이 아니므로 쓰지 않는다.
+     ① 후보 표 만들기: matched 학생마다 `플젝 폴더/<폴더명>/manifest.json`의 `ppt_need_render` 길이(기준 ① 0쪽 / 1~3쪽 / 4쪽 이상), `플젝 폴더/<폴더명>/code_index.json`의 `langgraph`가 비어 있는지(기준 ② 있음/없음), `match.json`의 row 행에 해당하는 평가 시트 '중간평가' 점수(기준 ③ 그 기수의 가장 높은 값/중간/가장 낮은 값)를 읽는다. `ppt/images` 폴더의 파일 수는 기준 ①이 아니므로 쓰지 않는다.
      ② 기준 ①은 구분마다 1명, 기준 ②는 LangGraph 있음 2명 이상과 없음 1명 이상, 기준 ③은 구분마다 1명이 되도록 후보 3명을 고른다. 폴더명, ①②③ 값, 고른 이유를 표로 보여준다. 세 기준을 동시에 채우는 조합이 없으면 어느 기준을 양보할지 사용자에게 묻는다.
      ③ 사용자가 확정하거나 바꿀 이름을 채팅으로 말하면 `check_config.py --set-pilot <기수> "이름1, 이름2, 이름3"` 로 저장한다. 순서가 시범1, 시범2, 시범3이다. 목록에 없는 이름이면 다시 묻는다. 사용자가 확정하기 전에는 저장하지 않는다.
    - 시작 단계: mode=regrade 이면 restart_stage, 아니면 ppt. 아래 단계 중 시작 단계부터 진행한다. 각 단계는 3명을 동시에 실행하고, 끝나면 `.venv/bin/python scripts/visualize.py <기수> <단계> <폴더명들>` 을 실행한 뒤 멈춰서 사용자에게 확인 자료 경로와 확인할 것을 알려 준다.
@@ -671,10 +703,13 @@ disable-model-invocation: true
      ③ score: scorer → 검증 대상이면 evidence-verifier (5단계와 같은 규칙, 3명만) → visualize score
         확인할 것: 근거 위치 5개 이상을 직접 열어 단계를 뒷받침하는지
      ④ 사용자에게 /usage 로 사용량을 확인하도록 안내하고, 동시 채점 수(기본 3)와 Haiku 유지 여부를 묻는다.
+     ⑤ 시범 통과 기록: 3명의 ①~③을 사용자가 모두 확인하고 통과라고 말한 경우에만 `.venv/bin/python scripts/state.py <기수> pilot-pass` 를 실행한다. 사용자가 말하기 전에는 실행하지 않는다. 결과 파일이 빠졌거나 형식 검사에 실패하면 기록되지 않는다.
+   - 확인 자료는 `<기수>/output/시범/<폴더명>/<ppt|code|score>/` 에 생긴다. 단계마다 각 폴더의 확인할것.md 를 안내한다.
    - 사용자가 "진행"하면 다음 단계로. 고칠 점을 말하면 고친 뒤(지시문·스크립트·루브릭) 그 단계의 결과 파일을 지우고 그 단계부터 다시 실행한다. 고친 내용은 기획 문서 기록 초안 목록에 추가한다.
    - 인자가 "시범"이면 여기서 끝내고 8단계로 간다.
 
 4. 전원 채점 (에이전트, targets 중 status=matched 인 학생, 시범 학생 제외)
+   - 먼저 `.venv/bin/python scripts/state.py <기수> show` 로 pilot_passed=true 또는 pilot="생략"인지 확인한다. 아니면 시작하지 않고 시범 통과가 필요하다고 알린다.
    - 학생마다 단계 순서: ppt-analyst(또는 ppt-analyst-visual) → code-analyst → scorer.
    - 각 단계 결과 파일이 이미 있고 `.venv/bin/python scripts/validate.py <파일>` 이 통과하면 그 단계를 건너뛴다.
    - 서브에이전트에는 작업 폴더 경로와 기수만 전달한다. 결과 내용을 메인으로 가져오지 않는다.
@@ -682,7 +717,7 @@ disable-model-invocation: true
    - 한 학생의 한 단계가 2번 실패하면 그 학생은 건너뛰고 작업 폴더에 failed.json {stage, reason} 을 남긴다.
 
 5. 검증 대상 선정 (스크립트)
-   - `.venv/bin/python scripts/finalize.py <기수> --plan --mode <mode>` 실행. 작업/_verify_targets.json 에 {folder, reasons:[boundary|zero|ambiguous]} 목록이 생긴다.
+   - `.venv/bin/python scripts/finalize.py <기수> --plan --mode <mode>` 실행. 플젝 폴더/_verify_targets.json 에 {folder, reasons:[boundary|zero|ambiguous]} 목록이 생긴다.
 
 6. 근거 검증 (에이전트, 대상 학생만)
    - verify.json 이 없거나 검증을 통과하지 못한 대상 학생마다 evidence-verifier 를 호출한다. 작업 폴더 경로, 기수, reasons 를 전달한다. 3명씩 동시에.
@@ -990,15 +1025,15 @@ feedback:
 
 ### 5.1 `prepare.py <기수>` (전원, 결정적)
 
-학생 zip마다 아래를 수행하고, 결과를 `작업/_prepare.json`에 모은다. 이미 `src/`, `manifest.json`, `ppt/`, `code_index.json`, `match.json`이 있으면 그 프로젝트는 건너뛴다.
+학생 zip마다 아래를 수행하고, 결과를 `플젝 폴더/_prepare.json`에 모은다. 이미 `src/`, `manifest.json`, `ppt/`, `code_index.json`, `match.json`이 있으면 그 프로젝트는 건너뛴다.
 
 **① 제출물 풀기 (zip, 중첩 zip, 이미 풀린 폴더, D39)**
 - `input/` 바로 아래 항목 하나가 학생 제출물 하나다. `N기_평가시트.xlsx`, `.DS_Store`, `__MACOSX/`는 제외한다.
-  - `.zip` 파일: 폴더명 = 파일명에서 `.zip` 제거 후 NFC 정규화. 아래 규칙으로 `작업/_unzip/<폴더명>/`에 해제한다.
-  - 폴더(이미 압축을 푼 제출물): 폴더명 = 폴더 이름(NFC). `shutil.copytree`로 `작업/_unzip/<폴더명>/`에 복사한다(제외 목록은 아래와 같음). 원본 폴더는 건드리지 않는다. 복사본 안에 `.zip`이 있으면 아래 "안쪽 zip" 규칙으로 푼다.
+  - `.zip` 파일: 폴더명 = 파일명에서 `.zip` 제거 후 NFC 정규화. 아래 규칙으로 `_unzip/<폴더명>/`에 해제한다.
+  - 폴더(이미 압축을 푼 제출물): 폴더명 = 폴더 이름(NFC). `shutil.copytree`로 `_unzip/<폴더명>/`에 복사한다(제외 목록은 아래와 같음). 원본 폴더는 건드리지 않는다. 복사본 안에 `.zip`이 있으면 아래 "안쪽 zip" 규칙으로 푼다.
   - 그 밖의 파일(학생 폴더 밖에 놓인 `.pptx` 등): 채점하지 않고 excluded(`제출물 형식 아님: <파일명>`).
 - **기수 전체가 하나의 폴더로 풀려 있는 경우 (예: `input/<프로젝트 폴더>/<학생 폴더>`):** `input/` 안에 평가시트 말고 폴더가 하나뿐이고, 그 폴더 바로 아래에 `.pptx`가 없고 하위 항목(zip 또는 폴더)이 2개 이상이면, 그 폴더를 감싸는 폴더로 보고 하위 항목 하나하나를 학생 제출물로 본다. 이렇게 판단했다는 사실을 `_prepare.json`과 시범 채점 시작 때 사용자에게 보여준다.
-- `zipfile`로 `작업/_unzip/<폴더명>/`에 해제. 각 항목의 UTF-8 플래그가 꺼져 있으면 파일명을 cp437로 되돌린 뒤 cp949로 디코딩해 한글 파일명을 복원한다. 해제한 모든 경로를 NFC로 정규화한다.
+- `zipfile`로 `_unzip/<폴더명>/`에 해제. 각 항목의 UTF-8 플래그가 꺼져 있으면 파일명을 cp437로 되돌린 뒤 cp949로 디코딩해 한글 파일명을 복원한다. 해제한 모든 경로를 NFC로 정규화한다.
 - 파일명을 직접 디코딩해 쓰므로 경로 안전을 직접 확인한다. 절대 경로, `..`가 들어간 항목은 해제하지 않고 manifest의 `skipped`에 기록한다.
 - `__MACOSX/`, `.DS_Store`, `__pycache__/`, `.git/`, `.venv/`, `venv/`, `node_modules/`는 해제하지 않는다.
 - **안쪽 zip:** 해제한 폴더에서 `.zip` 파일을 찾아, 그 zip이 있던 자리에 zip 이름(`.zip` 제거, NFC)으로 폴더를 만들어 같은 규칙으로 해제하고, 해제한 `.zip` 파일은 해제본에서 지운다(`input/` 원본은 그대로). 같은 이름 폴더가 이미 있으면 `<이름>__zip`으로 만든다. 더 이상 `.zip`이 없을 때까지 반복한다. 겹친 단계가 5를 넘으면 그 학생은 excluded(`압축 단계가 5단계를 넘음`).
@@ -1009,8 +1044,8 @@ feedback:
 **①-2 프로젝트 나누기 (D38)**
 - 해제본 전체에서 `.pptx`를 센다.
   - 0개: excluded(`PPT 없음`).
-  - 1개: 프로젝트 1개. 작업 폴더 = `작업/<폴더명>/`, `src/` = 해제본 전체.
-  - 2개 이상: `.pptx`마다 해제본 루트 바로 아래의 어느 폴더(또는 안쪽 zip을 푼 폴더)에 들어 있는지 본다. 모든 `.pptx`가 서로 다른 폴더에 있고, 루트 바로 아래에 어느 폴더에도 속하지 않는 `.py`가 없으면 그 폴더 하나하나를 프로젝트로 본다. 작업 폴더 = `작업/<폴더명>__P1/`, `__P2/` … (폴더 이름 순), 각 `src/` = 그 폴더 내용.
+  - 1개: 프로젝트 1개. 작업 폴더 = `플젝 폴더/<폴더명>/`, `src/` = 해제본 전체.
+  - 2개 이상: `.pptx`마다 해제본 루트 바로 아래의 어느 폴더(또는 안쪽 zip을 푼 폴더)에 들어 있는지 본다. 모든 `.pptx`가 서로 다른 폴더에 있고, 루트 바로 아래에 어느 폴더에도 속하지 않는 `.py`가 없으면 그 폴더 하나하나를 프로젝트로 본다. 작업 폴더 = `플젝 폴더/<폴더명>__P1/`, `__P2/` … (폴더 이름 순), 각 `src/` = 그 폴더 내용.
   - 그 밖의 경우(같은 폴더에 `.pptx`가 둘 이상, 어느 프로젝트에도 속하지 않는 코드가 있음): 나누지 못하므로 excluded(`프로젝트 구분 불가: PPT n개`). monitoring 1절에 해제본 경로를 적어 사용자가 직접 확인하게 한다.
 - 각 프로젝트의 `manifest.json`에 `student_folder`(원래 zip 폴더명), `project`(P번호, 1개면 null), `project_root`(해제본 안의 경로)를 기록한다.
 - `src/`로 옮길 때 이름이 `readme`로 시작하는 파일(대소문자 무시)은 넣지 않는다(D40).
@@ -1091,7 +1126,7 @@ feedback:
 
 1. `score.json`이 있고 검증을 통과한 학생마다 세부항목·가산점 점수를 계산한다(아래 2와 같은 방식, verify 반영 전).
 2. 기준 엑셀(아래 "엑셀 준비"와 같은 규칙으로 고른 원본 또는 가장 큰 `_M`)의 해당 행 값과 계산한 점수로 종합 점수를 계산한다(mode=normal이면 강사 수정 칸은 강사 점수 사용).
-3. 대상: 종합 점수가 `verify_range_min` 이상 `verify_range_max` 이하 → `boundary`, level=zero 세부항목이 있음 → `zero`, `ambiguous`가 비어 있지 않음 → `ambiguous`. `작업/_verify_targets.json`에 `[{folder, reasons}]`로 저장.
+3. 대상: 종합 점수가 `verify_range_min` 이상 `verify_range_max` 이하 → `boundary`, level=zero 세부항목이 있음 → `zero`, `ambiguous`가 비어 있지 않음 → `ambiguous`. `플젝 폴더/_verify_targets.json`에 `[{folder, reasons}]`로 저장.
 
 **기본 실행 `--mode <new|normal|regrade>`**
 
@@ -1112,7 +1147,21 @@ feedback:
 
 ### 5.6 `visualize.py <기수> <ppt|code|score> <폴더명...>` (시범 채점 확인 자료)
 
-출력: `output/시범/<폴더명>/<단계>.md`. 사용자가 VS Code 미리보기로 연다. 도식은 Mermaid.
+〔4기 · 구축 · 2026-12-03〕 출력: `output/시범/<폴더명>/<단계>/`. 단계마다 폴더를 나누고, 확인 문서와 그 단계에서 봐야 할 파일의 사본을 둔다. 원본은 `플젝 폴더/`에 있고 다시 실행하면 사본을 덮어쓴다. 사용자가 VS Code 미리보기로 연다. 도식은 Mermaid.
+
+| 단계 폴더 | 들어 있는 것 |
+| --- | --- |
+| `시범/<폴더명>/ppt/` | `확인할것.md`, `ppt.md`, `ppt_features.json`, `slides.md`, `diagrams.json`, `images/`, `rendered/`(있는 경우), `header.json`, `info.json`, 원본 PPT, 루브릭 사본 |
+| `시범/<폴더명>/code/` | `확인할것.md`, `code.md`, `code_findings.json`, `code_index.json`, `callgraph.json`, `ppt_features.json`, `src/`(코드 파일과 근거 파일) |
+| `시범/<폴더명>/score/` | `확인할것.md`, `score.md`, `score.json`, `verify.json`(있는 경우), `ppt_features.json`, `code_findings.json`, `src/`, 루브릭 사본 |
+
+`확인할것.md`는 `순위 | 확인할 것 | 대상과 이유 | 볼 파일` 표이며 학생별 결과에서 자동으로 만든다.
+
+| 단계 | 확인할 것 (순위 순) |
+| --- | --- |
+| ppt | 빠진 설명, 가산점 0건, 테스트, 흐름도, 그림 해석, 평가 항목 연결 |
+| code | 미구현·미연결 판정, 근거 위치, 도달 불가 함수, 흐름 비교, PPT에 없는 코드 기능, 의심 문장 |
+| score | 근거 위치, 0점 항목, 절반 항목, PPT·코드 불일치, 애매한 판단, 가산점, 검증 수정 |
 
 **ppt**
 - 워크플로우 도식: `ppt_features.json`의 workflow를 `flowchart`로. `certain: false` 연결은 점선(`-.->`). 슬라이드 번호를 제목에.
@@ -1193,10 +1242,12 @@ feedback:
 
 ### 5.8 `state.py <기수> <show|set|archive|clear>`
 
-- `show`: `작업/_state.json`을 출력. 없으면 `{}`.
+- `show`: `플젝 폴더/_state.json`을 출력. 없으면 `{}`.
 - `set --round --pilot --restart --pending-regrade`: 값을 쓰고 `updated`를 기록.
-- `archive`: `restart_stage`에 따라 학생별 결과 파일을 `작업/<폴더명>/_이전/<round>/`로 옮긴다. ppt → `ppt_features.json`부터 전부, code → `code_findings.json`부터, score → `score.json`부터, verify → `verify.json`과 `_verify_targets.json`, finalize → 옮기지 않음. 추출 스크립트가 바뀐 경우(ppt)에는 `ppt/`, `callgraph.json`, `code_index.json`도 옮겨 `prepare.py`가 다시 만들게 한다.
+- `archive`: `restart_stage`에 따라 학생별 결과 파일을 `플젝 폴더/<폴더명>/_이전/<round>/`로 옮긴다. ppt → `ppt_features.json`부터 전부, code → `code_findings.json`부터, score → `score.json`부터, verify → `verify.json`과 `_verify_targets.json`, finalize → 옮기지 않음. 추출 스크립트가 바뀐 경우(ppt)에는 `ppt/`, `callgraph.json`, `code_index.json`도 옮겨 `prepare.py`가 다시 만들게 한다.
 - `clear`: `pending_regrade`를 false로.
+- 〔4기 · 구축 · 2026-12-03〕 `pilot-pass`: 시범 3명의 단계별 결과 3개가 있고 형식 검사를 통과하면 `pilot_passed`를 true로. 아니면 빠진 것을 출력하고 exit 1.
+- 〔4기 · 구축 · 2026-12-03〕 `pilot-skip`: `pilot`을 "생략"으로. `set`은 `pilot_passed`를 false로 되돌린다.
 
 ### 5.9 시범 학생 선정 기준과 4기 선정표 (D42)
 
@@ -1204,8 +1255,8 @@ feedback:
 
 | 기준 | 값을 읽는 곳 | 구분 | 시범에서 |
 | --- | --- | --- | --- |
-| ① 이미지 변환 슬라이드 수 | `작업/<폴더명>/manifest.json`의 `ppt_need_render` 길이 (`ppt/images`의 파일 수가 아님) | 0쪽 / 1~3쪽 / 4쪽 이상 | 구분마다 1명 |
-| ② 코드 구조 | `작업/<폴더명>/code_index.json`의 `langgraph` 탐지 | 있음 / 없음 | 있음 2명 이상, 없음 1명 이상 |
+| ① 이미지 변환 슬라이드 수 | `플젝 폴더/<폴더명>/manifest.json`의 `ppt_need_render` 길이 (`ppt/images`의 파일 수가 아님) | 0쪽 / 1~3쪽 / 4쪽 이상 | 구분마다 1명 |
+| ② 코드 구조 | `플젝 폴더/<폴더명>/code_index.json`의 `langgraph` 탐지 | 있음 / 없음 | 있음 2명 이상, 없음 1명 이상 |
 | ③ 예상 점수대 | 평가 시트 '중간평가' 점수. 행은 `match.json`의 `row` (채점 전 대용, 에이전트 점수가 아님) | 그 기수의 가장 높은 값 / 중간 / 가장 낮은 값 | 구분마다 1명 |
 
 - 세 기준을 동시에 채우는 조합이 없으면 사용자에게 어느 기준을 양보할지 묻는다. 확정은 항상 사용자가 한다.
@@ -1232,7 +1283,7 @@ feedback:
 | 서브에이전트 결과 형식 오류 | 훅이 즉시 오류를 돌려주고 에이전트가 고쳐 다시 저장 |
 | 한 단계 2회 실패 | 그 학생만 `failed.json` 남기고 건너뜀, monitoring 1절 |
 | Pro 사용량 한도로 중단 | 같은 명령 재실행 → 검증 통과한 결과 파일이 있는 단계는 건너뜀 |
-| 특정 학생 재채점 | `output/작업/<폴더명>/`의 해당 단계 json부터 삭제 후 재실행 (mode=normal, `_M+1` 생성) |
+| 특정 학생 재채점 | `output/플젝 폴더/<폴더명>/`의 해당 단계 json부터 삭제 후 재실행 (mode=normal, `_M+1` 생성) |
 | 고도화 후 재채점 | `_state.json`의 시작 단계부터 이전 결과를 `_이전/`으로 옮기고 다시 실행 (mode=regrade) |
 | 시범 채점 중 고침 | 고친 단계의 시범 학생 결과 파일을 지우고 그 단계부터 다시 |
 
@@ -1261,7 +1312,7 @@ feedback:
   - `.venv/bin/python -c "import pptx, pymupdf, openpyxl, yaml, jsonschema"`, `.venv/bin/pyan3 --help` 성공.
   - `soffice --headless --convert-to pdf`로 pptx 1개가 PDF로 변환되고, PyMuPDF로 그 PDF의 한 페이지가 PNG로 저장됨.
   - `4기/input/` 아래 쓰기를 시도하면 훅이 차단.
-  - 일부러 틀린 `score.json`·`verify.json`을 `작업/` 아래에 쓰면 훅이 오류를 돌려줌.
+  - 일부러 틀린 `score.json`·`verify.json`을 `플젝 폴더/` 아래에 쓰면 훅이 오류를 돌려줌.
   - `config.yaml`에 콜론 뒤 띄어쓰기 누락, 숫자 칸에 글자를 넣으면 `check_config.py`가 줄 번호와 이유를 한국어로 알려 줌. `--set-pilot`이 주석을 지우지 않고 한 줄만 바꿈.
   - git 작성자가 `ga0` / 개인 메일이고, `https://github.com/ga0008/eval_agent.git`(비공개)에 push됨. 훅 `check_writer.py`가 서브에이전트 안에서 `agent_type`을 받는지 임시 서브에이전트로 확인. `git status`에 `4기/`와 `config.yaml`이 나타나지 않음.
   - `python3 --version`이 3.10 이상, `git --version` 성공, VS Code 1.121 이상(또는 Mermaid 확장 설치)에서 Mermaid 예시 md가 도식으로 보임.

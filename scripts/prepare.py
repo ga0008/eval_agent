@@ -144,9 +144,9 @@ def process_project(d, root, base_info, student_folder, project):
 
 def main(cohort):
     base = ROOT / cohort
-    inp, work = base / "input", base / "output" / "작업"
+    inp, work = base / "input", base / "output" / "플젝 폴더"
     work.mkdir(parents=True, exist_ok=True)
-    unz = work / "_unzip"
+    unz = base / "output" / "_unzip"
     unz.mkdir(exist_ok=True)
     items, wrapper = submissions(inp)
     targets, excluded, notes = [], [], []
