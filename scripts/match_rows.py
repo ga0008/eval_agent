@@ -66,21 +66,21 @@ def main(cohort):
         if not (d / "manifest.json").exists():
             continue
         folder = unicodedata.normalize("NFC", d.name)
-        grp = json.loads((d / 'group.json').read_text(encoding='utf-8'))['group'] if (d / 'group.json').exists() else None
         nm = None
         m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
         hdr = ""
         if (d / "ppt/header.json").exists():
             hdr = norm(json.loads((d / "ppt/header.json").read_text(encoding="utf-8")).get("raw", ""))
         # 폴더명에서 이름 찾기: 시트 이름 중 폴더명 앞 3글자 우선, 없으면 폴더명 안에 포함된 이름
-        key = norm(folder)[:3]
+        sf = unicodedata.normalize("NFC", m.get("student_folder") or folder)
+        key = norm(sf)[:3]
         cand = [p for p in people if p["name"] == key]
         method = "name"
         if not cand:
-            cand = [p for p in people if p["name"] and p["name"] in norm(folder)]
+            cand = [p for p in people if p["name"] and p["name"] in norm(sf)]
             if len(cand) > 1:
                 cand = []
-        res = {"group": grp, "status": None, "row": None, "method": None, "candidates": [p["row"] for p in cand], "reason": None, "note": None}
+        res = {"multi_project": False, "student_folder": sf, "status": None, "row": None, "method": None, "candidates": [p["row"] for p in cand], "reason": None, "note": None}
         if len(cand) == 1:
             res.update(status="matched", row=cand[0]["row"], method=method)
         elif not cand:
@@ -98,14 +98,26 @@ def main(cohort):
         (d / "match.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         if res["status"] == "matched":
             used.setdefault(res["row"], []).append(d)
-    # 같은 행에 여러 폴더(한 학생이 프로젝트를 여러 개 제출): 그룹으로 묶어 각각 채점, finalize가 높은 점수 선택
+    # 같은 행에 여러 프로젝트: 같은 zip의 __Pn은 정상. 다른 zip은 직급이 모두 header에 있을 때만 같은 학생(D38)
+    pos_by_row = {p["row"]: p["position"] for p in people}
+    name_by_row = {p["row"]: p["name"] for p in people}
     for row, ds in used.items():
-        if len(ds) > 1:
-            for d in ds:
-                m = json.loads((d / "match.json").read_text(encoding="utf-8"))
-                m["group"] = m.get("group") or f"행{row}"
-                m["note"] = (m.get("note") or "") + f" 같은 행에 폴더 {len(ds)}개: 프로젝트별로 채점 후 높은 점수 선택"
-                (d / "match.json").write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
+        if len(ds) < 2:
+            continue
+        sfs = {json.loads((x / "match.json").read_text(encoding="utf-8"))["student_folder"] for x in ds}
+        ok = True
+        if len(sfs) > 1:
+            for x in ds:
+                hp = x / "ppt/header.json"
+                hdr = norm(json.loads(hp.read_text(encoding="utf-8")).get("raw", "")) if hp.exists() else ""
+                ok &= (bool(pos_by_row[row]) and pos_by_row[row] in hdr) or (bool(name_by_row[row]) and name_by_row[row] in hdr)
+        for x in ds:
+            m = json.loads((x / "match.json").read_text(encoding="utf-8"))
+            if ok:
+                m["multi_project"] = True
+            else:
+                m.update(status="unmatched", row=None, reason="같은 행에 중복 매칭", candidates=[row])
+            (x / "match.json").write_text(json.dumps(m, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"매칭 완료: 시트 학생 {len(people)}명")
 
 

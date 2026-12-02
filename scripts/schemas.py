@@ -161,4 +161,29 @@ def validate_file(path):
                     errs.append(f"verify.json: {c['target']}: level_after '{c['level_after']}' 허용 값 아님 {allowed}")
                 if c["level_after"] in ("zero", "half") and not c.get("deduction"):
                     errs.append(f"verify.json: {c['target']}: level_after가 {c['level_after']}이면 deduction 필수")
+    if not errs:
+        if name == "ppt_features.json":
+            for f in data["features"]:
+                if not f["slides"]:
+                    errs.append(f"ppt_features.json: 기능 {f['id']}: slides가 1개 이상이어야 합니다")
+        if name == "code_findings.json":
+            for f in data["features"]:
+                if f["implemented"] and not f["evidence"]:
+                    errs.append(f"code_findings.json: {f['feature_id']}: implemented=true이면 evidence 필수")
+            for f in data["code_only_features"]:
+                if not f["evidence"]:
+                    errs.append(f"code_findings.json: code_only_features '{f['name']}': evidence 필수")
+        if name == "score.json":
+            for x in data["subitems"]:
+                if x["level"] in ("full", "half") and not x["evidence"]:
+                    errs.append(f"score.json: {x['id']}: level={x['level']}이면 evidence 1개 이상 필수")
+                if x["level"] == "zero" and not x["evidence"] and not x["reason"].strip():
+                    errs.append(f"score.json: {x['id']}: zero이면 evidence 또는 reason 필수")
+            for b in data["bonus"]:
+                if b["level"] != "none" and not b["evidence"]:
+                    errs.append(f"score.json: {b['id']}: level={b['level']}이면 evidence 1개 이상 필수")
+        if name == "verify.json":
+            for c in data["changes"]:
+                if not c["evidence"]:
+                    errs.append(f"verify.json: changes {c['target']}: evidence 1개 이상 필수")
     return errs

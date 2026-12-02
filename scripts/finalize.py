@@ -163,6 +163,7 @@ def main():
 
     plan = {}
     results = {}
+    dropped, extras = {}, {}
     for f, s in students.items():
         sub, bon, changed = final_judgement(s["score"], None if a.plan else s["verify"])
         ip, bp = compute(rub, sub, bon)
@@ -180,21 +181,22 @@ def main():
             ws_.cell(r, c).value = v
         return t
 
-    # 다중 프로젝트 그룹: 종합 점수가 가장 높은 폴더만 채점 대상으로 남김
+    # 한 학생의 여러 프로젝트(D38): 행별로 (평가항목 합 + 가산점)이 가장 높은 프로젝트만 기입 대상
     groups, group_notes = {}, []
     for f, s_ in students.items():
-        g = s_["match"].get("group")
-        if g:
-            groups.setdefault((g, s_["row"]), []).append(f)
-    for (g, row), fs in groups.items():
+        if s_["match"].get("multi_project"):
+            groups.setdefault(s_["row"], []).append(f)
+    for row, fs in groups.items():
         if len(fs) < 2:
             continue
-        tots = {f: total_for(f, row, ws) for f in fs}
-        best = max(fs, key=lambda f: (tots[f], -fs.index(f)))
-        group_notes.append({"name": norm(ws.cell(row, name_col).value), "row": row, "chosen": best, "totals": tots})
+        sc = {f: (sum(results[f]["item_pts"].values()), sum(results[f]["bonus_pts"].values())) for f in fs}
+        best = sorted(fs, key=lambda f: (-(sc[f][0] + sc[f][1]), -sc[f][0], f))[0]
+        group_notes.append({"name": norm(ws.cell(row, name_col).value), "row": row, "chosen": best, "scores": sc})
         for f in fs:
             if f != best:
-                students.pop(f); results.pop(f)
+                dropped[f] = best
+                extras[f] = students.pop(f)
+                extras[f]["name"] = norm(ws.cell(row, name_col).value)
 
     if a.plan:
         tg = []
@@ -297,8 +299,8 @@ def main():
         if d.name in students: continue
         if (d / "failed.json").exists():
             fj = json.loads((d / "failed.json").read_text(encoding="utf-8")); excluded.append((d.name, f"분석 실패 ({fj.get('stage')}: {fj.get('reason')})"))
-        elif any(d.name in g["totals"] for g in group_notes):
-            continue  # 같은 학생의 다른 프로젝트가 선택됨 (1-1절에 기록)
+        elif d.name in dropped:
+            continue  # 같은 학생의 다른 프로젝트가 선택됨 (1-2절에 기록)
         elif not any(e[0] == d.name for e in excluded):
             excluded.append((d.name, "채점 결과 없음(score.json 없음 또는 형식 오류)"))
     # regrade 비교
@@ -313,8 +315,11 @@ def main():
     L = [f"# {cohort} 채점 모니터링 (_{new})", f"생성: {datetime.now():%Y-%m-%d %H:%M} · 모드: {a.mode} · 기준 파일: {basefile.name}", "",
          "## 1. 채점하지 않은 폴더", "| 폴더명 | 이유 |", "| --- | --- |"] + [f"| {f} | {r} |" for f, r in excluded]
     if group_notes:
-        L += ["", "### 1-1. 프로젝트를 여러 개 제출한 학생 (점수가 높은 프로젝트로 기입)", "| 이름 | 행 | 채점한 프로젝트와 종합 점수 | 기입한 프로젝트 |", "| --- | --- | --- | --- |"]
-        L += [f"| {g['name']} | {g['row']} | " + "; ".join(f"{k}: {v:g}" for k, v in g["totals"].items()) + f" | {g['chosen']} |" for g in group_notes]
+        L += ["", "## 1-2. 여러 프로젝트를 낸 학생 (D38)", "| 이름 | 행 | 프로젝트(폴더) | 평가항목 합 | 가산점 | 엑셀 기입 |", "| --- | --- | --- | --- | --- | --- |"]
+        for g in group_notes:
+            for f, (ip_, bp_) in g["scores"].items():
+                L.append(f"| {g['name']} | {g['row']} | {f} | {ip_:g} | {bp_:g} | {'✓' if f == g['chosen'] else ''} |")
+        L.append("\n각 프로젝트의 상세는 7절에 프로젝트별로 따로 적는다.")
     L += ["", "## 2. 검증으로 수정된 학생", "| 이름 | 수정된 항목 수 | 종합 점수 (검증 전 → 후) | 수정 항목 |", "| --- | --- | --- | --- |"]
     L += [f"| {n} | {len(ch)} | {pt:g} → {t:g} | {', '.join(ch)} |" for n, f, ch, pt, t in mod_students]
     L += ["", "## 3. 강사 검토 권장", "| 이름 | 이유 | 종합 점수 |", "| --- | --- | --- |"]
@@ -342,7 +347,7 @@ def main():
         L.append(f"| {s['name']} | {s['row']} | " + " | ".join(f"{r['item_pts'][i['id']]:g}" for i in rub["items"]) +
                  f" | {sum(r['bonus_pts'].values()):g} | {s['total']:g} | {'O' if s['fb'] else '-'} |")
     L += ["", "## 7. 학생별 상세"]
-    for f, s in students.items():
+    for f, s in list(students.items()) + list(extras.items()):
         r = results[f]
         L += [f"### {s['name']} (폴더: {f}, 시트 {s['row']}행)", "#### 채점 결과", "| 세부항목 | 단계 | 점수 | 근거 | 판단 이유 |", "| --- | --- | --- | --- | --- |"]
         for it in rub["items"]:

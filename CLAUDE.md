@@ -13,7 +13,8 @@
 - `config.yaml` 사용자 설정(검증 구간, 피드백 기준, 시범 학생). 값은 이 파일에서 읽는다.
 
 ## Python
-- 항상 `.venv/bin/python scripts/<이름>.py` 로 실행한다. 시스템 python, pip install 금지.
+- 항상 `.venv/bin/python scripts/<이름>.py` 로 실행한다. 시스템 python은 쓰지 않는다.
+- 라이브러리는 `requirements.txt`에 적고 사용자 승인을 받은 뒤 `.venv/bin/pip install -r requirements.txt`로만 설치한다. 채점·고도화 실행 중에는 설치하지 않는다.
 
 ## 채점 원칙
 1. 근거 없는 판단 금지. 모든 판단에 PPT 슬라이드 번호 또는 `파일경로:줄` 근거를 단다.
@@ -26,3 +27,5 @@
 
 ## 기록
 - 설계나 규칙이 바뀌면 docs/기획문서.md의 0.2 작성 규칙(시점 태그, 대체분 취소선)에 따라 추가할 초안을 사용자에게 보여주고 승인받은 뒤 추가한다.
+- docs/ 문서는 GitHub에 올라간다. 학생 이름 대신 가명(학생A, 시범1)을 쓰고, 기수 결과는 집계만 쓴다.
+- 커밋 전에 `git diff --cached --name-only`로 `N기/`, `config.yaml`, `.xlsx`·`.pptx`·`.zip`이 없는지 확인한다.
