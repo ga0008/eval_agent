@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/bin/python scripts/check_config.py:*)",
+      "Bash(.venv/bin/python scripts/prepare.py:*)",
+      "Bash(.venv/bin/python scripts/validate.py:*)",
+      "Bash(.venv/bin/python scripts/state.py:*)",
+      "Bash(.venv/bin/python scripts/visualize.py:*)",
+      "Bash(.venv/bin/python scripts/finalize.py:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.venv/bin/python \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/protect_input.py"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.venv/bin/python \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/validate_json.py"
+          }
+        ]
+      }
+    ]
+  }
+}

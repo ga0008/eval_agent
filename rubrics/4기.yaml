@@ -1,0 +1,129 @@
+cohort: 4기
+rounding: half_up_1                # 평가항목 점수 소수 첫째 자리 사사오입
+# 피드백 기준 점수·줄 수, 검증 구간은 config.yaml 에서 읽는다
+excel:
+  input_file: "4기_평가시트.xlsx"
+  output_prefix: "4기_평가 완료"   # 실제 파일명: 4기_평가 완료_M.xlsx
+  monitoring_prefix: "4기_monitoring"
+  sheet: first
+  columns:                         # 헤더 텍스트(공백·줄바꿈 제거 후 포함 여부로 찾음)
+    name: "이름"
+    position: "직급"
+    topic: "주제"
+    total: "종합점수"
+    feedback: "피드백"
+
+instructor_log:                    # 강사 수정 이력 시트 (D24)
+  sheet_name: "강사 수정 이력"
+  columns: ["이름", "세부항목", "에이전트 점수", "수정 점수", "사유", "구분", "날짜"]
+  kind_values: ["강사 검토", "이의 제기"]
+
+levels:                            # 세부항목 공통 단계 정의
+  full:
+    ratio: 1.0
+    rule: "PPT에 기획이 있고, 코드가 실행 흐름에 연결되어 있고, 세부항목 질문을 충분히 충족"
+  half:
+    ratio: 0.5
+    rule: "PPT 기획과 실행 흐름 연결은 있지만 세부항목 질문을 일부만 충족"
+  zero:
+    ratio: 0.0
+    rule: "미구현, 실행 흐름 미연결, 또는 PPT와 코드 중 한쪽에만 있음"
+  not_needed:                      # optional 세부항목 전용
+    ratio: 1.0
+    rule: "선택 항목이며 과제 특성상 필요 없음"
+
+items:
+  - id: prep
+    name: "전처리 및 구조화·인덱싱 설계"
+    excel_header: "전처리및구조화·인덱싱설계"
+    points: 10
+    description: "컨텍스트가 LLM이 활용하기 좋은 형태로 정제·구조화하고, 필요한 경우 검색/조회 구조를 설계했는지"
+    subitems:
+      - id: prep_1
+        question: "데이터 로딩 시 불필요한 정보 제거, 형식 통일, 텍스트 정제 등 기본 전처리가 적절히 수행되었는가?"
+        examples: []               # 고도화 때 강사 수정 사례로 추가 (D27)
+      - id: prep_2
+        question: "문서 단위/청크 단위 등 컨텍스트의 물리/의미 단위를 합리적으로 설계했는가?"
+        examples: []
+  - id: prompt
+    name: "프롬프트 구조 및 컨텍스트 주입"
+    excel_header: "프롬프트구조및컨텍스트주입"
+    points: 10
+    description: "제한된 토큰량 속에서 요구하는 출력 형식과 행동을 유도하기 위해 프롬프트를 체계적으로 설계하고, 컨텍스트를 적절히 주입했는지"
+    subitems:
+      - id: prompt_1
+        question: "시스템 지침, 역할 설정, 출력 형식 등 프롬프트 구성이 명확하고 일관성 있는가?"
+        examples: []
+      - id: prompt_2
+        question: "응답을 구조화된 형태(표, JSON, 템플릿 등)로 받기 위한 설계가 되어 있는가?"
+        examples: []
+  - id: system
+    name: "전체 시스템 구조 설계"
+    excel_header: "전체시스템구조설계"
+    points: 30
+    description: "LLM, 데이터/컨텍스트 계층 등 컴포넌트 간 역할과 흐름을 명확히 설계했는지, 노이즈에 대항하는 능력(Robustness)"
+    subitems:
+      - id: system_1
+        question: "전체 시스템 구성요소(LLM, 데이터/검색, 도구, 메모리 등)가 명확히 정의/구분되어 있는가?"
+        examples: []
+      - id: system_2
+        optional: true
+        question: "(선택) 필요한 경우 메모리가 연동되어있어서 그 다음 대화에서 연속질문이 가능한가?"
+        examples: []
+      - id: system_3
+        question: "반복 사용 시 결과 품질과 동작 방식이 일관성을 유지하는가? (실행 없이 코드 설계와 PPT 실행 화면으로 판단)"
+        examples: []
+  - id: solve
+    name: "문제 해결 구조 설계"
+    excel_header: "문제해결구조설계"
+    points: 10
+    description: "문제 유형에 적합한 AI 활용 방식(Prompt, RAG, Tool, Agent 등)을 선택하고, 불필요한 복잡도를 배제한 합리적인 해결 구조를 설계했는지"
+    subitems:
+      - id: solve_1
+        question: "문제 유형에 맞는 워크플로우 방식 선택했는가 (Prompt / RAG / Tool / Agent)"
+        examples: []
+      - id: solve_2
+        question: "불필요한 복잡도 없이 설계했는가?"
+        examples: []
+  - id: flow
+    name: "워크플로우 복잡도"
+    excel_header: "워크플로우복잡도"
+    points: 10
+    description: "요구사항에 맞는 처리 흐름을 설계하고, 단계 간 역할과 분기, 예외 처리 등을 포함한 워크플로우를 적절한 수준의 복잡도로 구성했는지"
+    subitems:
+      - id: flow_1
+        question: "단일 호출 vs 멀티턴 처리 설계했는가?"
+        examples: []
+      - id: flow_2
+        question: "조건 분기 / 에러 처리 흐름이 존재하는가?"
+        examples: []
+
+bonus:
+  levels:
+    implemented_connected: { points: 2.5,  rule: "코드에 구현되어 실행 흐름에 연결되었고 PPT에도 기획·설명이 있음" }
+    planned_only:          { points: 1.25, rule: "PPT에 기획이 있지만 구현이 없거나 실행 흐름에 연결되지 않음" }
+    code_only:             { points: 1,    rule: "코드에 구현되어 실행 흐름에 연결되었지만 PPT에 설명이 없음" }
+    none:                  { points: 0,    rule: "그 외 (PPT 설명 없이 구현만 있고 미연결 포함)" }
+  rounding: false                  # 가산점 점수는 반올림하지 않음
+  items:
+    - id: multimodal
+      name: "멀티모달"
+      excel_header: "멀티모달"
+      question: "멀티모달 모델을 목적에 맞게 활용하여 이미지, 오디오 등을 처리하는가?"
+    - id: mcp
+      name: "MCP"
+      excel_header: "MCP"
+      question: "상황에 필요한 MCP 서버를 직접 구축하고, 이를 활용하여 에이전트가 컨텍스트나 도구를 활용할 수 있는가?"
+    - id: multi_vectordb
+      name: "다중 벡터DB"
+      excel_header: "다중벡터DB"
+      question: "도메인마다 벡터 DB를 별도로 구축하여 사용하고, 각 DB가 따로 호출되는가?"
+    - id: testing
+      name: "테스팅"
+      excel_header: "테스팅"
+      question: "다양한 입력 유형 및 엣지 케이스를 직접 작성하여 입력하였고, 이들에 대해 치명적인 오류 없이 동작하는가? (실행 없이 테스트 코드·시나리오와 PPT 실행 화면으로 판단)"
+
+feedback:
+  exclude_bonus: true              # 피드백은 평가항목 감점에서만 고름
+  order: "감점 점수 큰 순, 같으면 루브릭 순서"
+  line_format: "{n}. [{item_name}] {deduction}"
