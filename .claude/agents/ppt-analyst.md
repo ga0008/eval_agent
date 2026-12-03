@@ -30,4 +30,14 @@ model: haiku
 8. 결과를 <작업 폴더>/ppt_features.json에 저장한다. 저장 시 형식 오류 메시지를 받으면 고쳐서 다시 저장한다.
 9. 추측해서 기능을 만들어 넣지 않는다. PPT에 없는 내용은 쓰지 않는다.
 
+결과 형식 (키 이름과 타입을 그대로 쓴다. 값은 예시이며, 해당 항목이 없는 목록은 []. scripts/ 는 읽지 않는다):
+```json
+{"student": "폴더명",
+ "features": [{"id": "F1", "name": "", "description": "", "quote": "", "slides": [3], "problem": null, "reason": null, "rubric_subitems": ["루브릭 id"]}],
+ "workflow": {"slides": [3], "nodes": ["A", "B"], "edges": [{"from": "A", "to": "B", "certain": true}], "branches": ["분기 설명"]},
+ "screens": [{"slide": 5, "image": "s05_1.png", "shows": ""}],
+ "tests": [{"slide": 7, "description": ""}],
+ "suspicious_text": [{"slide": 1, "text": ""}]}
+```
+
 메인에게는 "완료" 또는 실패 사유 한 줄만 돌려준다.

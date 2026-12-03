@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""엑셀 행 매칭. 사용: match_rows.py <기수>   (작업 폴더 전체의 match.json 생성)
+"""엑셀 행 매칭. 사용: match_rows.py <기수> [--pilot]   (전원 또는 시범 작업 폴더의 match.json 생성)
 모듈로도 사용: load_sheet(path) -> (ws, header_row, cols, student_rows)"""
 import json, re, sys, unicodedata
 from pathlib import Path
 import openpyxl
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from paths import project_dirs
 
 
 def norm(s):
@@ -53,19 +55,17 @@ def find_col(cols, header, exact_start=False):
     return hits
 
 
-def main(cohort):
+def main(cohort, pilot=False):
     base = ROOT / cohort
-    work = base / "output" / "플젝 폴더"
     xl = base / "input" / f"{cohort}_평가시트.xlsx"
     wb, ws, hr, cols, rows = load_sheet(xl)
     name_c = find_col(cols, "이름")[0]; pos_c = find_col(cols, "직급")[0]; top_c = find_col(cols, "주제")[0]
     people = [{"row": r, "name": norm(ws.cell(r, name_c).value), "position": norm(ws.cell(r, pos_c).value),
                "topic": str(ws.cell(r, top_c).value or "")} for r in rows]
     used = {}
-    for d in sorted(p for p in work.iterdir() if p.is_dir()):
+    for folder, d in project_dirs(base, pilot).items():
         if not (d / "manifest.json").exists():
             continue
-        folder = unicodedata.normalize("NFC", d.name)
         nm = None
         m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
         hdr = ""
@@ -122,4 +122,4 @@ def main(cohort):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], "--pilot" in sys.argv[2:])

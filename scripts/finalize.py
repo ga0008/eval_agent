@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""finalize.py <기수> [--plan] --mode <new|normal|regrade>
---plan: 검증 대상 선정(_verify_targets.json). 기본: 엑셀·monitoring 생성."""
+"""finalize.py <기수> [--plan [--pilot]] --mode <new|normal|regrade>
+--plan: 검증 대상 선정(_verify_targets.json). --pilot: 시범 작업 폴더 대상(--plan 전용).
+기본: 플젝 폴더의 결과로 엑셀·monitoring 생성. 시범 결과는 쓰지 않는다."""
 import argparse, json, re, shutil, statistics, sys, unicodedata
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
@@ -13,6 +14,7 @@ from openpyxl.styles import Alignment
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from match_rows import load_sheet, find_col, norm
 from schemas import validate_file
+from paths import pilot_root, project_dirs, work_root
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -103,9 +105,9 @@ def pick_base(out, cohort):
     return max(nums) if nums else 0
 
 
-def student_data(work, rub):
+def student_data(dirs, rub):
     data = {}
-    for d in sorted(p for p in work.iterdir() if p.is_dir()):
+    for name, d in dirs.items():
         mj = d / "match.json"
         if not mj.exists():
             continue
@@ -118,19 +120,21 @@ def student_data(work, rub):
         verify = None
         if (d / "verify.json").exists() and not validate_file(d / "verify.json"):
             verify = json.loads((d / "verify.json").read_text(encoding="utf-8"))
-        data[d.name] = {"dir": d, "row": m["row"], "score": score, "verify": verify, "match": m}
+        data[name] = {"dir": d, "row": m["row"], "score": score, "verify": verify, "match": m}
     return data
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cohort"); ap.add_argument("--plan", action="store_true")
+    ap.add_argument("cohort"); ap.add_argument("--plan", action="store_true"); ap.add_argument("--pilot", action="store_true")
     ap.add_argument("--mode", default="new", choices=["new", "normal", "regrade"])
     a = ap.parse_args()
     cohort = a.cohort
-    base = ROOT / cohort; inp = base / "input"; out = base / "output"; work = out / "플젝 폴더"
+    if a.pilot and not a.plan:
+        die("--pilot은 --plan과 함께만 씁니다")
+    base = ROOT / cohort; inp = base / "input"; out = base / "output"; work = work_root(base)
     cfg = load_cfg(); rub = yaml.safe_load((ROOT / "rubrics" / f"{cohort}.yaml").read_text(encoding="utf-8"))
-    students = student_data(work, rub)
+    students = student_data(project_dirs(base, a.pilot), rub)
     last = pick_base(out, cohort)
     if a.mode == "normal" and last:
         basefile = out / f"{cohort}_평가 완료_{last}.xlsx"
@@ -211,7 +215,7 @@ def main():
                 reasons.append("ambiguous")
             if reasons:
                 tg.append({"folder": f, "reasons": reasons, "total": t})
-        (work / "_verify_targets.json").write_text(json.dumps(tg, ensure_ascii=False, indent=1), encoding="utf-8")
+        ((pilot_root(base) if a.pilot else work) / "_verify_targets.json").write_text(json.dumps(tg, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"검증 대상 {len(tg)}명 / 채점 완료 {len(students)}명")
         return
 

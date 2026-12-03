@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""전원 준비: 제출물 풀기(중첩 zip·폴더) → 프로젝트 나누기 → 분류 → PPT 추출 → 코드 인덱스 → 행 매칭.
-사용: prepare.py <기수>   (plan.md 5.1, D38~D40)"""
+"""준비: 제출물 풀기(중첩 zip·폴더) → 프로젝트 나누기 → 분류 → PPT 추출 → 코드 인덱스 → 행 매칭.
+압축 풀기는 항상 전원. 시범 통과 전에는 추출 이후를 시범 학생 3명만 하고 결과를 output/시범/<폴더명>/작업/ 에 둔다.
+통과(또는 생략) 후에는 시범 학생을 포함한 전원을 output/플젝 폴더/ 에 새로 만든다(D43).
+사용: prepare.py <기수> [--all-for-selection]   (plan.md 5.1, D38~D40, D43)"""
 import json, shutil, subprocess, sys, unicodedata, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+from paths import pilot_root, project_dirs
 PY = str(ROOT / ".venv/bin/python")
 SKIP = {"__MACOSX", ".DS_Store", "__pycache__", ".git", ".venv", "venv", "node_modules"}
 OTHER_ARCH = (".7z", ".rar", ".tar", ".tar.gz", ".tgz", ".gz", ".bz2", ".xz")
@@ -142,20 +146,47 @@ def process_project(d, root, base_info, student_folder, project):
     return man, None
 
 
-def main(cohort):
+def pilot_scope(cohort, work, all_for_selection):
+    """추출할 대상: None=전원, []=없음(압축 풀기만), [이름 3개]=시범 학생만."""
+    try:
+        st = json.loads((work / "_state.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        st = {}
+    if st.get("pilot_passed") is True or st.get("pilot") == "생략":
+        return None
+    from check_config import load, pilot
+    names = [NFC(n) for n in pilot(load()[0], cohort)]
+    if names:
+        return names
+    return None if all_for_selection else []
+
+
+def main(cohort, all_for_selection=False):
     base = ROOT / cohort
     inp, work = base / "input", base / "output" / "플젝 폴더"
     work.mkdir(parents=True, exist_ok=True)
     unz = base / "output" / "_unzip"
     unz.mkdir(exist_ok=True)
     items, wrapper = submissions(inp)
-    targets, excluded, notes = [], [], []
+    targets, excluded, notes, deferred = [], [], [], []
+    scope = pilot_scope(cohort, work, all_for_selection)
+    in_pilot = bool(scope)
+    outroot = pilot_root(base) if in_pilot else work
+    outroot.mkdir(parents=True, exist_ok=True)
+    found = project_dirs(base, in_pilot)
+    proj = lambda name: outroot / name / "작업" if in_pilot else work / name
+    if scope:
+        notes.append("시범 통과 전: 압축 풀기는 전원, 추출은 시범 학생 3명만 합니다 (결과: output/시범/<폴더명>/작업/)")
+        print("안내:", notes[-1])
+    elif scope == []:
+        notes.append("시범 학생이 정해지지 않아 압축 풀기만 합니다. 후보 선정을 위해 전원 추출이 필요하면 사용자 승인 후 --all-for-selection 으로 다시 실행하세요")
+        print("안내:", notes[-1])
     if wrapper:
         notes.append(f"input/{wrapper} 폴더를 감싸는 폴더로 보고 그 안의 항목 {len(items)}개를 학생 제출물로 처리했습니다")
         print("안내:", notes[-1])
     for item in items:
         folder = NFC(item.stem if item.is_file() and item.suffix.lower() == ".zip" else item.name)
-        done = sorted(p.name for p in work.iterdir() if p.is_dir() and (p.name == folder or p.name.startswith(folder + "__P"))
+        done = sorted(n for n, p in found.items() if (n == folder or n.startswith(folder + "__P"))
                       and (p / "code_index.json").exists() and (p / "ppt" / "slides.md").exists())
         if done:
             targets += done; continue
@@ -176,6 +207,8 @@ def main(cohort):
         if not ok:
             excluded.append({"folder": folder, "reason": "압축 단계가 5단계를 넘음"}); continue
         unwrap(udir)
+        if scope is not None and not any(n in folder for n in scope):
+            deferred.append(folder); continue
         info["other_archives"] = [str(p.relative_to(udir)) for p in udir.rglob("*") if p.is_file() and p.name.lower().endswith(OTHER_ARCH)]
         info["unzip_errors"] += [f"{p.name}: 해제 실패(원본 보존)" for p in udir.rglob("*.zip.failed")]
         pptx = [p for p in udir.rglob("*.pptx") if not p.name.startswith("~$")]
@@ -184,7 +217,7 @@ def main(cohort):
             excluded.append({"folder": folder, "reason": why + f" (해제본: {udir})"}); continue
         for num, proot in projects:
             name = folder if num is None else f"{folder}__P{num}"
-            d = work / name
+            d = proj(name)
             d.mkdir(parents=True, exist_ok=True)
             copy_src(proot, d / "src")
             man, err = process_project(d, proot, info, folder, num)
@@ -193,22 +226,24 @@ def main(cohort):
                 excluded.append({"folder": name, "reason": err})
             else:
                 targets.append(name)
-    subprocess.run([PY, str(ROOT / "scripts/match_rows.py"), cohort], check=True)
+    subprocess.run([PY, str(ROOT / "scripts/match_rows.py"), cohort] + (["--pilot"] if in_pilot else []), check=True)
     final_t, unmatched = [], []
     for f in targets:
-        m = json.loads((work / f / "match.json").read_text(encoding="utf-8"))
+        m = json.loads((proj(f) / "match.json").read_text(encoding="utf-8"))
         (final_t if m["status"] in ("matched", "needs_topic_check") else unmatched).append((f, m))
     arch = []
     for f in targets:
-        man = json.loads((work / f / "manifest.json").read_text(encoding="utf-8"))
+        man = json.loads((proj(f) / "manifest.json").read_text(encoding="utf-8"))
         if man.get("other_archives"):
             arch.append({"folder": f, "files": man["other_archives"]})
-    summary = {"notes": notes, "targets": [f for f, _ in final_t],
+    summary = {"notes": notes, "deferred": deferred, "targets": [f for f, _ in final_t],
                "needs_topic_check": [f for f, m in final_t if m["status"] == "needs_topic_check"],
                "excluded": excluded + [{"folder": f, "reason": m.get("reason")} for f, m in unmatched],
                "other_archives": arch}
-    (work / "_prepare.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    (outroot / "_prepare.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"대상 {len(summary['targets'])}개 프로젝트 (동명이인 확인 필요 {len(summary['needs_topic_check'])}), 제외 {len(summary['excluded'])}")
+    if deferred:
+        print(f"  압축만 풀고 추출은 미룬 제출물: {len(deferred)}개")
     for e in summary["excluded"]:
         print(f"  제외: {e['folder']} — {e['reason']}")
     for a in arch:
@@ -216,4 +251,4 @@ def main(cohort):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], "--all-for-selection" in sys.argv[2:])

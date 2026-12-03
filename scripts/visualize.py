@@ -82,7 +82,7 @@ def score_md(d, rub):
 
 
 def copy_review_files(d, out, cohort, stage):
-    """그 단계를 확인할 때 보는 파일의 사본을 단계 폴더에 둔다. 원본은 플젝 폴더에 있고, 다시 실행하면 사본을 덮어쓴다."""
+    """그 단계를 확인할 때 보는 파일의 사본을 단계 폴더에 둔다. 원본은 같은 학생의 작업/ 폴더에 있고, 다시 실행하면 사본을 덮어쓴다."""
     man = J(d / "manifest.json") if (d / "manifest.json").exists() else {}
     rubric = [(ROOT / "rubrics" / f"{cohort}.yaml", out / f"{cohort}.yaml")]
     code = [(d / "src" / c, out / "src" / c) for c in man.get("code", [])]
@@ -190,14 +190,16 @@ def main(cohort, stage, folders):
     import yaml
     rub = yaml.safe_load((ROOT / "rubrics" / f"{cohort}.yaml").read_text(encoding="utf-8"))
     for f in folders:
-        f = unicodedata.normalize("NFC", f); d = ROOT / cohort / "output/플젝 폴더" / f
-        out = ROOT / cohort / "output/시범" / f / stage; out.mkdir(parents=True, exist_ok=True)
+        f = unicodedata.normalize("NFC", f); base = ROOT / cohort / "output/시범" / f; d = base / "작업"
+        if not d.is_dir():
+            print(f"시범 작업 폴더가 없습니다: {d}"); sys.exit(1)
+        out = base / stage; out.mkdir(parents=True, exist_ok=True)
         checklist = {"ppt": checklist_ppt, "code": checklist_code, "score": checklist_score}.get(stage)
         try:
             body = {"extract": extract_md, "ppt": ppt_md, "code": code_md}.get(stage, lambda d: score_md(d, rub))(d)
             if checklist:
-                head = [f"# 확인할 것: {stage} 단계", "", "다시 실행하면 이 파일과 사본을 덮어쓴다. 사본을 고쳐도 채점에는 반영되지 않는다.", ""]
-                (out / "확인할것.md").write_text("\n".join(head + table(checklist(d, rub, cohort))) + "\n", encoding="utf-8")
+                head = [f"# 확인 필요: {stage} 단계", "", "다시 실행하면 이 파일과 사본을 덮어쓴다. 사본을 고쳐도 채점에는 반영되지 않는다.", ""]
+                (out / "확인 필요.md").write_text("\n".join(head + table(checklist(d, rub, cohort))) + "\n", encoding="utf-8")
         except FileNotFoundError as e:
             body = [f"결과 파일 없음: {e}"]
         (out / f"{stage}.md").write_text("\n".join(body) + "\n", encoding="utf-8")
